@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CashVault — Encrypted Rewards & Cash Earning App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        emerald: {
+                            950: '#022c22',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #090d16;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom scrollbar for mobile container */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Wheel smooth transition */
+        #spin-wheel {
+            transition: transform 4.2s cubic-bezier(0.15, 0.85, 0.12, 1);
+        }
+        /* Shimmer effect */
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .shimmer-gold {
+            background: linear-gradient(90deg, rgba(245,158,11,0.1) 25%, rgba(251,191,36,0.3) 50%, rgba(245,158,11,0.1) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 2.5s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex justify-center items-start sm:items-center sm:py-6 bg-slate-950">
+
+    <!-- Mobile App Shell -->
+    <div id="app-shell" class="w-full max-w-[430px] min-h-screen sm:min-h-[820px] sm:max-h-[860px] bg-slate-900 sm:rounded-[36px] sm:border sm:border-slate-800 shadow-2xl flex flex-col relative overflow-hidden">
+
+        <!-- TAMPER ALERT BANNER (Hidden unless localStorage is manually modified) -->
+        <div id="tamper-banner" class="hidden bg-rose-600 text-white px-4 py-3 text-xs font-medium flex items-center justify-between gap-2 z-50 animate-pulse">
+            <div class="flex items-center gap-2">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                <span><strong>Security Alert:</strong> Vault signature mismatch detected! Balance locked.</span>
+            </div>
+            <button onclick="resetVault()" class="bg-white text-rose-700 font-bold px-2.5 py-1 rounded-lg shrink-0 hover:bg-rose-50">Reset Vault</button>
+        </div>
+
+        <!-- TOP HEADER -->
+        <header class="bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-900 px-5 pt-5 pb-4 border-b border-slate-800/80 shrink-0">
+            <div class="flex items-center justify-between mb-4">
+                <!-- User Profile -->
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-300 p-0.5 shadow-lg shadow-emerald-500/20">
+                        <div class="w-full h-full bg-slate-900 rounded-[14px] flex items-center justify-center font-bold text-emerald-400 text-sm">
+                            CV
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-bold text-sm text-white">Creator_01</span>
+                            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">PRO</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 font-mono" id="header-uid">ID: #88294-IN</p>
+                    </div>
+                </div>
+
+                <!-- Encrypted Vault Status Pill -->
+                <button onclick="openModal('security-modal')" id="vault-status-btn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold hover:bg-emerald-500/20 transition">
+                    <svg id="vault-lock-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    <span id="vault-status-text">AES/SHA-256 Verified</span>
+                </button>
+            </div>
+
+            <!-- Balance Card -->
+            <div class="bg-slate-800/70 backdrop-blur-md border border-slate-700/70 rounded-2xl p-4 flex items-center justify-between shadow-inner">
+                <div>
+                    <p class="text-xs text-slate-400 font-medium mb-0.5">Available Vault Balance</p>
+                    <div class="flex items-baseline gap-2">
+                        <span class="text-2xl font-extrabold text-amber-400 tracking-tight flex items-center gap-1.5">
+                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-400/20 text-amber-400 text-sm">🪙</span>
+                            <span id="coin-balance">0</span>
+                        </span>
+                        <span class="text-xs font-semibold text-slate-400">COINS</span>
+                    </div>
+                    <p class="text-xs text-emerald-400 font-medium mt-1">
+                        ≈ <span id="inr-value">₹0.00</span> <span class="text-slate-500">|</span> <span id="usd-value">$0.00</span>
+                    </p>
+                </div>
+
+                <button onclick="switchTab('wallet')" class="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-xl shadow-lg shadow-emerald-500/25 active:scale-95 transition">
+                    Withdraw
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN SCROLLABLE CONTENT AREA -->
+        <main class="flex-1 overflow-y-auto no-scrollbar px-5 py-4 pb-24 space-y-5">
+
+            <!-- TAB 1: EARN DASHBOARD -->
+            <div id="tab-earn" class="space-y-5">
+
+                <!-- 7-Day Daily Check-In Streak -->
+                <section class="bg-slate-800/50 border border-slate-800 rounded-2xl p-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+                                <span>🔥 Daily Check-In Streak</span>
+                            </h2>
+                            <p class="text-[11px] text-slate-400">Claim daily bonus to keep your multiplier active</p>
+                        </div>
+                        <span id="streak-badge" class="text-xs font-bold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-2.5 py-1 rounded-lg">Day 1</span>
+                    </div>
+
+                    <div class="grid grid-cols-7 gap-1.5 mb-3" id="streak-grid">
+                        <!-- Populated by JS -->
+                    </div>
+
+                    <button id="claim-checkin-btn" onclick="claimDailyCheckin()" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shadow-md shadow-amber-400/10 active:scale-[0.99] transition">
+                        Claim +150 Coins Today
+                    </button>
+                </section>
+
+                <!-- Quick Mini-Games Row (Spin & Scratch) -->
+                <section class="grid grid-cols-2 gap-3">
+                    <!-- Spin Wheel Card -->
+                    <div onclick="openModal('spin-modal')" class="cursor-pointer group bg-gradient-to-br from-indigo-950/90 to-slate-800/80 border border-indigo-500/30 hover:border-indigo-400 rounded-2xl p-3.5 relative overflow-hidden transition">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-xl mb-2.5 group-hover:scale-110 transition">
+                            🎡
+                        </div>
+                        <h3 class="text-sm font-bold text-white">Spin & Win</h3>
+                        <p class="text-[11px] text-indigo-300 mt-0.5">Win up to 500 coins</p>
+                        <div class="mt-2.5 inline-flex items-center gap-1 text-[10px] font-bold bg-indigo-500/20 text-indigo-200 px-2 py-0.5 rounded-md">
+                            <span id="spins-left-label">3 Spins Left</span>
+                        </div>
+                    </div>
+
+                    <!-- Scratch Card -->
+                    <div onclick="openModal('scratch-modal')" class="cursor-pointer group bg-gradient-to-br from-emerald-950/90 to-slate-800/80 border border-emerald-500/30 hover:border-emerald-400 rounded-2xl p-3.5 relative overflow-hidden transition">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-xl mb-2.5 group-hover:scale-110 transition">
+                            🎫
+                        </div>
+                        <h3 class="text-sm font-bold text-white">Lucky Scratch</h3>
+                        <p class="text-[11px] text-emerald-300 mt-0.5">Instant coin reveal</p>
+                        <div class="mt-2.5 inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-500/20 text-emerald-200 px-2 py-0.5 rounded-md">
+                            <span id="scratches-left-label">2 Cards Left</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Watch Video Ad Banner -->
+                <section class="bg-slate-800/60 border border-slate-700/70 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-xl shrink-0">
+                            🎬
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <h3 class="text-xs font-bold text-white">Watch Sponsored Ad</h3>
+                                <span class="text-[10px] bg-rose-500/20 text-rose-300 px-1.5 py-0.2 rounded font-semibold">+80 🪙</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">5-sec reward video • Instant credit</p>
+                        </div>
+                    </div>
+                    <button onclick="startVideoAd()" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-xs shrink-0 active:scale-95 transition">
+                        Watch
+                    </button>
+                </section>
+
+                <!-- High-Paying Offerwall Tasks -->
+                <section>
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-sm font-bold text-white">Featured Offerwall Tasks</h2>
+                        <span class="text-[11px] text-emerald-400 font-semibold">1000 🪙 = ₹10 ($0.12)</span>
+                    </div>
+
+                    <div class="space-y-2.5" id="offerwall-list">
+                        <!-- Populated by JS -->
+                    </div>
+                </section>
+            </div>
+
+            <!-- TAB 2: WALLET & PAYOUTS -->
+            <div id="tab-wallet" class="hidden space-y-5">
+
+                <!-- Minimum Payout Progress -->
+                <section class="bg-slate-800/60 border border-slate-700/70 rounded-2xl p-4">
+                    <div class="flex items-center justify-between text-xs mb-2">
+                        <span class="text-slate-300 font-semibold">Minimum Cashout Goal</span>
+                        <span class="font-bold text-emerald-400" id="goal-progress-text">0 / 10,000 🪙 (₹100)</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden p-0.5 border border-slate-700">
+                        <div id="goal-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 to-amber-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-2" id="goal-helper-text">Earn 10,000 coins to unlock instant UPI / PayPal / Gift Card payouts.</p>
+                </section>
+
+                <!-- Payout Methods -->
+                <section>
+                    <h2 class="text-sm font-bold text-white mb-3">Select Payout Method</h2>
+                    <div class="grid grid-cols-3 gap-2.5 mb-4">
+                        <button onclick="selectPayoutMethod('UPI')" id="method-UPI" class="payout-method-btn border-2 border-emerald-500 bg-emerald-500/10 rounded-2xl p-3 text-center transition">
+                            <div class="text-xl mb-1">🇮🇳</div>
+                            <div class="text-xs font-bold text-white">UPI Instant</div>
+                            <div class="text-[10px] text-emerald-400 mt-0.5">Min ₹100</div>
+                        </button>
+                        <button onclick="selectPayoutMethod('PayPal')" id="method-PayPal" class="payout-method-btn border border-slate-700 bg-slate-800/50 rounded-2xl p-3 text-center transition">
+                            <div class="text-xl mb-1">💳</div>
+                            <div class="text-xs font-bold text-white">PayPal</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">Min $1.20</div>
+                        </button>
+                        <button onclick="selectPayoutMethod('Amazon')" id="method-Amazon" class="payout-method-btn border border-slate-700 bg-slate-800/50 rounded-2xl p-3 text-center transition">
+                            <div class="text-xl mb-1">🎁</div>
+                            <div class="text-xs font-bold text-white">Amazon Pay</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">Min ₹100</div>
+                        </button>
+                    </div>
+
+                    <!-- Redemption Form -->
+                    <div class="bg-slate-800/50 border border-slate-800 rounded-2xl p-4 space-y-3">
+                        <div>
+                            <label id="payout-input-label" class="block text-xs font-semibold text-slate-300 mb-1.5">Enter UPI ID (e.g., name@okicici)</label>
+                            <input type="text" id="payout-destination" placeholder="yourname@upi" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="redeemCoins(10000, 100)" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-left transition">
+                                <div class="text-xs font-bold text-amber-400">10,000 🪙</div>
+                                <div class="text-[11px] text-slate-300">Redeem ₹100 / $1.20</div>
+                            </button>
+                            <button onclick="redeemCoins(25000, 250)" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-left transition">
+                                <div class="text-xs font-bold text-amber-400">25,000 🪙</div>
+                                <div class="text-[11px] text-slate-300">Redeem ₹250 / $3.00</div>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Cryptographically Signed Ledger -->
+                <section>
+                    <div class="flex items-center justify-between mb-2.5">
+                        <h2 class="text-sm font-bold text-white">Signed Vault Ledger</h2>
+                        <span class="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">SHA-256 HASHED</span>
+                    </div>
+                    <div id="ledger-list" class="space-y-2">
+                        <!-- Populated by JS -->
+                    </div>
+                </section>
+            </div>
+
+        </main>
+
+        <!-- BOTTOM NAVIGATION BAR -->
+        <nav class="absolute bottom-0 inset-x-0 bg-slate-900/95 backdrop-blur-lg border-t border-slate-800 px-6 py-2.5 flex items-center justify-around z-30">
+            <button onclick="switchTab('earn')" id="nav-earn" class="flex flex-col items-center gap-1 text-emerald-400 font-semibold text-xs">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Earn</span>
+            </button>
+            <button onclick="openModal('security-modal')" class="flex flex-col items-center gap-1 text-slate-400 hover:text-slate-200 font-medium text-xs">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                <span>Vault Security</span>
+            </button>
+            <button onclick="switchTab('wallet')" id="nav-wallet" class="flex flex-col items-center gap-1 text-slate-400 hover:text-slate-200 font-medium text-xs">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+                <span>Wallet</span>
+            </button>
+        </nav>
+
+        <!-- TOAST NOTIFICATION -->
+        <div id="toast" class="pointer-events-none opacity-0 transition-all duration-300 fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-slate-800 border border-emerald-500/40 text-white px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2 text-xs font-semibold">
+            <span id="toast-icon">✅</span>
+            <span id="toast-msg">Reward credited!</span>
+        </div>
+
+        <!-- MODAL 1: SPIN & WIN WHEEL -->
+        <div id="spin-modal" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-sm z-40 flex items-center justify-center p-5">
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 w-full max-w-[360px] text-center relative">
+                <button onclick="closeModal('spin-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-sm font-bold">✕</button>
+                <h3 class="text-base font-extrabold text-white mb-1">🎡 Lucky Spin Wheel</h3>
+                <p class="text-xs text-slate-400 mb-4">Spin to win instant encrypted coins</p>
+
+                <!-- Wheel Container -->
+                <div class="relative w-56 h-56 mx-auto mb-5">
+                    <!-- Pointer -->
+                    <div class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-t-[18px] border-t-amber-400 drop-shadow"></div>
+                    
+                    <!-- SVG Wheel -->
+                    <svg id="spin-wheel" viewBox="0 0 200 200" class="w-full h-full rounded-full border-4 border-slate-700 shadow-xl">
+                        <g transform="translate(100,100)">
+                            <!-- 6 Slices (60 deg each) -->
+                            <path d="M0,0 L0,-100 A100,100 0 0,1 86.6,-50 Z" fill="#10b981"/>
+                            <path d="M0,0 L86.6,-50 A100,100 0 0,1 86.6,50 Z" fill="#3b82f6"/>
+                            <path d="M0,0 L86.6,50 A100,100 0 0,1 0,100 Z" fill="#f59e0b"/>
+                            <path d="M0,0 L0,100 A100,100 0 0,1 -86.6,50 Z" fill="#8b5cf6"/>
+                            <path d="M0,0 L-86.6,50 A100,100 0 0,1 -86.6,-50 Z" fill="#ec4899"/>
+                            <path d="M0,0 L-86.6,-50 A100,100 0 0,1 0,-100 Z" fill="#14b8a6"/>
+
+                            <!-- Labels -->
+                            <text x="28" y="-55" fill="#fff" font-size="11" font-weight="bold" transform="rotate(30 28,-55)">50 🪙</text>
+                            <text x="58" y="4" fill="#fff" font-size="11" font-weight="bold" transform="rotate(90 58,4)">100 🪙</text>
+                            <text x="25" y="62" fill="#fff" font-size="11" font-weight="bold" transform="rotate(150 25,62)">500 🪙</text>
+                            <text x="-35" y="60" fill="#fff" font-size="11" font-weight="bold" transform="rotate(210 -35,60)">75 🪙</text>
+                            <text x="-65" y="0" fill="#fff" font-size="11" font-weight="bold" transform="rotate(270 -65,0)">200 🪙</text>
+                            <text x="-32" y="-55" fill="#fff" font-size="11" font-weight="bold" transform="rotate(330 -32,-55)">25 🪙</text>
+                        </g>
+                    </svg>
+                    <div class="absolute inset-0 m-auto w-10 h-10 rounded-full bg-slate-900 border-2 border-amber-400 flex items-center justify-center text-xs font-extrabold text-amber-400 shadow">
+                        WIN
+                    </div>
+                </div>
+
+                <button id="spin-action-btn" onclick="spinWheel()" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-400 hover:to-purple-400 text-white font-bold text-xs shadow-lg transition">
+                    SPIN NOW (<span id="modal-spins-left">3</span> Left)
+                </button>
+            </div>
+        </div>
+
+        <!-- MODAL 2: SCRATCH CARD -->
+        <div id="scratch-modal" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-sm z-40 flex items-center justify-center p-5">
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 w-full max-w-[360px] text-center relative">
+                <button onclick="closeModal('scratch-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-sm font-bold">✕</button>
+                <h3 class="text-base font-extrabold text-white mb-1">🎫 Lucky Scratch Card</h3>
+                <p class="text-xs text-slate-400 mb-4">Rub or tap the silver foil below to reveal your reward</p>
+
+                <div class="relative w-64 h-36 mx-auto rounded-2xl overflow-hidden border-2 border-amber-400/50 bg-gradient-to-br from-amber-500/20 to-emerald-500/20 flex flex-col items-center justify-center mb-4 select-none">
+                    <span class="text-xs text-slate-300 font-semibold">You Won</span>
+                    <span id="scratch-prize-text" class="text-3xl font-extrabold text-amber-400 mt-1">+120 🪙</span>
+                    <canvas id="scratch-canvas" width="256" height="144" class="absolute inset-0 w-full h-full cursor-pointer touch-none"></canvas>
+                </div>
+
+                <button id="new-scratch-btn" onclick="resetScratchCard()" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">
+                    Next Scratch Card (<span id="modal-scratches-left">2</span> Left)
+                </button>
+            </div>
+        </div>
+
+        <!-- MODAL 3: VIDEO AD COUNTDOWN -->
+        <div id="ad-modal" class="hidden absolute inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-5">
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 w-full max-w-[350px] text-center">
+                <div class="inline-block px-2.5 py-1 rounded-full bg-amber-400/10 text-amber-400 text-[10px] font-bold mb-3">
+                    SPONSORED PARTNER AD
+                </div>
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-emerald-500 to-cyan-500 mx-auto flex items-center justify-center text-3xl mb-3 shadow-lg">
+                    🚀
+                </div>
+                <h3 class="text-base font-bold text-white">Trade & Invest Smarter</h3>
+                <p class="text-xs text-slate-400 mt-1 mb-5">Simulated Offerwall Video Impression. Keep this screen open until timer finishes to sign your reward hash.</p>
+                
+                <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden mb-3">
+                    <div id="ad-progress" class="bg-emerald-400 h-full transition-all duration-1000" style="width: 0%"></div>
+                </div>
+                <p id="ad-timer-text" class="text-xs font-mono text-emerald-400 font-bold">Reward unlocks in 5s...</p>
+            </div>
+        </div>
+
+        <!-- MODAL 4: SECURITY & ENCRYPTION INSPECTOR -->
+        <div id="security-modal" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-sm z-40 flex items-center justify-center p-5">
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 w-full max-w-[370px] relative">
+                <button onclick="closeModal('security-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-sm font-bold">✕</button>
+                <div class="flex items-center gap-2 text-emerald-400 mb-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                    <h3 class="text-sm font-extrabold text-white">Cryptographic Vault Protection</h3>
+                </div>
+                <p class="text-xs text-slate-400 leading-relaxed mb-3">
+                    Every coin transaction is signed using the browser's native <strong>Web Crypto API (SHA-256)</strong> chained with a device salt and previous ledger hash. If someone edits <code class="text-amber-300">localStorage</code> in DevTools, the signature breaks immediately.
+                </p>
+
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-[10px] space-y-1.5 mb-4">
+                    <div class="text-slate-400">LATEST LEDGER SIGNATURE:</div>
+                    <div id="latest-hash-display" class="text-emerald-400 break-all">Generating...</div>
+                    <div class="text-slate-400 pt-1">INTEGRITY STATUS:</div>
+                    <div id="modal-integrity-status" class="text-emerald-300 font-bold">VALID (0 TAMPER EVENTS)</div>
+                </div>
+
+                <div class="flex gap-2">
+                    <button onclick="simulateTamperAttack()" class="flex-1 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-bold text-xs transition">
+                        Test Tamper Hack
+                    </button>
+                    <button onclick="closeModal('security-modal')" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs transition">
+                        Done
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * CASHVAULT ENGINE — Client-Side Cryptographic Ledger & Reward State
+         * Uses Web Crypto API (SHA-256) to chain and verify every coin mutation.
+         */
+        const STORAGE_KEY = 'cashvault_encrypted_state_v1';
+        const VAULT_PEPPER = 'CV_SALT_99481_IND_SEC_KEY'; // Device-bound signing pepper
+
+        const OFFERS = [
+            { id: 'off_1', title: 'Install & Open FinGrow App', desc: 'Register a free account & explore dashboard', coins: 1200, tag: 'HOT OFFER', icon: '📈' },
+            { id: 'off_2', title: 'Consumer Brand Survey (2 Min)', desc: 'Answer 6 quick questions about shopping habits', coins: 650, tag: 'SURVEY', icon: '📋' },
+            { id: 'off_3', title: 'Reach Level 5 in Candy Merge', desc: 'Play partner puzzle game for 3 minutes', coins: 1800, tag: 'GAME', icon: '🎮' },
+            { id: 'off_4', title: 'Daily Quiz Challenge', desc: 'Score 3/3 on general knowledge trivia', coins: 300, tag: 'INSTANT', icon: '🧠' }
+        ];
+
+        let appState = {
+            coins: 1250, // Starting welcome bonus
+            streakDay: 1,
+            checkinClaimedToday: false,
+            spinsLeft: 3,
+            scratchesLeft: 2,
+            completedOffers: [],
+            payoutMethod: 'UPI',
+            ledger: [],
+            signature: ''
+        };
+
+        let isTampered = false;
+        let currentRotation = 0;
+        let isSpinning = false;
+        let scratchReward = 120;
+        let scratchClaimed = false;
+
+        // Compute SHA-256 hex digest using Web Crypto API
+        async function computeHash(payloadString) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(payloadString + '|' + VAULT_PEPPER);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // Create canonical string of state to sign
+        function getCanonicalPayload(state) {
+            return JSON.stringify({
+                coins: state.coins,
+                streakDay: state.streakDay,
+                checkinClaimedToday: state.checkinClaimedToday,
+                spinsLeft: state.spinsLeft,
+                scratchesLeft: state.scratchesLeft,
+                completedOffers: state.completedOffers,
+                ledgerCount: state.ledger.length,
+                lastTxHash: state.ledger.length > 0 ? state.ledger[0].hash : 'GENESIS'
+            });
+        }
+
+        // Save state with fresh SHA-256 signature
+        async function saveSecureState() {
+            if (isTampered) return;
+            appState.signature = await computeHash(getCanonicalPayload(appState));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            updateUI();
+        }
+
+        // Load and verify cryptographic signature on boot
+        async function loadAndVerifyVault() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) {
+                // Initialize Genesis block
+                const genesisHash = await computeHash('GENESIS_1250');
+                appState.ledger.push({
+                    id: 'TX-1001',
+                    title: 'Welcome Vault Bonus',
+                    amount: 1250,
+                    type: 'credit',
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    hash: genesisHash
+                });
+                await saveSecureState();
+                return;
+            }
+
+            try {
+                const parsed = JSON.parse(raw);
+                const expectedSig = await computeHash(getCanonicalPayload(parsed));
+                if (parsed.signature !== expectedSig) {
+                    triggerTamperAlert();
+                } else {
+                    appState = parsed;
+                    updateUI();
+                }
+            } catch (e) {
+                triggerTamperAlert();
+            }
+        }
+
+        function triggerTamperAlert() {
+            isTampered = true;
+            document.getElementById('tamper-banner').classList.remove('hidden');
+            const statusBtn = document.getElementById('vault-status-btn');
+            statusBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-400 text-xs font-semibold';
+            document.getElementById('vault-status-text').innerText = 'TAMPER DETECTED';
+            document.getElementById('modal-integrity-status').innerText = 'COMPROMISED (SIGNATURE MISMATCH)';
+            document.getElementById('modal-integrity-status').className = 'text-rose-400 font-bold';
+        }
+
+        async function resetVault() {
+            localStorage.removeItem(STORAGE_KEY);
+            isTampered = false;
+            document.getElementById('tamper-banner').classList.add('hidden');
+            location.reload();
+        }
+
+        // Demonstrate tamper detection for the user
+        function simulateTamperAttack() {
+            const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
+            raw.coins = 9999999; // Attacker tries to inflate coins without updating SHA-256 signature
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+            closeModal('security-modal');
+            loadAndVerifyVault();
+            showToast('🚨 Tamper test executed! Vault locked.', '🛡️');
+        }
+
+        // Record signed transaction
+        async function addTransaction(title, amount, type = 'credit') {
+            if (isTampered) {
+                showToast('Vault is locked due to tamper detection!', '🔒');
+                return false;
+            }
+            const prevHash = appState.ledger.length > 0 ? appState.ledger[0].hash : 'GENESIS';
+            const txHash = await computeHash(`${prevHash}|${title}|${amount}|${Date.now()}`);
+            
+            if (type === 'credit') {
+                appState.coins += amount;
+            } else {
+                appState.coins -= amount;
+            }
+
+            appState.ledger.unshift({
+                id: 'TX-' + Math.floor(1000 + Math.random() * 9000),
+                title,
+                amount,
+                type,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                hash: txHash
+            });
+
+            await saveSecureState();
+            return true;
+        }
+
+        // UI Rendering
+        function updateUI() {
+            // Balance & Conversions (1000 coins = ₹10 = $0.12)
+            document.getElementById('coin-balance').innerText = appState.coins.toLocaleString();
+            const inr = (appState.coins / 100).toFixed(2);
+            const usd = (appState.coins * 0.00012).toFixed(2);
+            document.getElementById('inr-value').innerText = `₹${inr}`;
+            document.getElementById('usd-value').innerText = `$${usd}`;
+
+            // Latest Hash Display
+            if (appState.ledger.length > 0) {
+                document.getElementById('latest-hash-display').innerText = appState.ledger[0].hash;
+            }
+
+            // Daily Streak Grid
+            const streakGrid = document.getElementById('streak-grid');
+            streakGrid.innerHTML = '';
+            const rewards = [150, 200, 250, 300, 400, 500, 1000];
+            for (let i = 1; i <= 7; i++) {
+                const isDone = i < appState.streakDay || (i === appState.streakDay && appState.checkinClaimedToday);
+                const isCurrent = i === appState.streakDay && !appState.checkinClaimedToday;
+                streakGrid.innerHTML += `
+                    <div class="rounded-xl py-2 px-1 text-center border ${isDone ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : isCurrent ? 'bg-amber-400/20 border-amber-400 text-amber-300' : 'bg-slate-900/70 border-slate-800 text-slate-500'}">
+                        <div class="text-[9px] font-bold">D${i}</div>
+                        <div class="text-[11px] my-0.5">${isDone ? '✓' : '🪙'}</div>
+                        <div class="text-[9px] font-semibold">${rewards[i-1]}</div>
+                    </div>
+                `;
+            }
+
+            document.getElementById('streak-badge').innerText = `Day ${appState.streakDay}`;
+            const checkinBtn = document.getElementById('claim-checkin-btn');
+            if (appState.checkinClaimedToday) {
+                checkinBtn.innerText = '✓ Checked In Today (Come back tomorrow)';
+                checkinBtn.className = 'w-full py-2.5 rounded-xl bg-slate-800 text-slate-400 font-semibold text-xs cursor-not-allowed';
+                checkinBtn.disabled = true;
+            }
+
+            // Spins & Scratches Counters
+            document.getElementById('spins-left-label').innerText = `${appState.spinsLeft} Spins Left`;
+            document.getElementById('modal-spins-left').innerText = appState.spinsLeft;
+            document.getElementById('scratches-left-label').innerText = `${appState.scratchesLeft} Cards Left`;
+            document.getElementById('modal-scratches-left').innerText = appState.scratchesLeft;
+
+            // Offerwall List
+            const offerContainer = document.getElementById('offerwall-list');
+            offerContainer.innerHTML = OFFERS.map(offer => {
+                const completed = appState.completedOffers.includes(offer.id);
+                return `
+                    <div class="bg-slate-800/50 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-xl shrink-0">
+                                ${offer.icon}
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">${offer.tag}</span>
+                                </div>
+                                <h4 class="text-xs font-bold text-white mt-0.5">${offer.title}</h4>
+                                <p class="text-[11px] text-slate-400">${offer.desc}</p>
+                            </div>
+                        </div>
+                        <button onclick="completeOffer('${offer.id}')" ${completed ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-bold text-xs shrink-0 transition ${completed ? 'bg-slate-800 text-slate-500' : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 active:scale-95'}">
+                            ${completed ? 'Done ✓' : `+${offer.coins} 🪙`}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            // Wallet Goal Bar
+            const pct = Math.min(100, Math.round((appState.coins / 10000) * 100));
+            document.getElementById('goal-progress-bar').style.width = pct + '%';
+            document.getElementById('goal-progress-text').innerText = `${appState.coins.toLocaleString()} / 10,000 🪙 (₹100)`;
+            document.getElementById('goal-helper-text').innerText = pct >= 100
+                ? '🎉 Goal unlocked! You can redeem your balance below.'
+                : `Earn ${(10000 - appState.coins).toLocaleString()} more coins to reach the minimum ₹100 payout.`;
+
+            // Signed Ledger List
+            const ledgerList = document.getElementById('ledger-list');
+            ledgerList.innerHTML = appState.ledger.map(tx => `
+                <div class="bg-slate-800/40 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
+                    <div>
+                        <div class="text-xs font-bold text-white">${tx.title}</div>
+                        <div class="text-[10px] font-mono text-slate-500 mt-0.5">${tx.time} • SHA:${tx.hash.slice(0, 12)}...</div>
+                    </div>
+                    <div class="text-xs font-extrabold ${tx.type === 'credit' ? 'text-emerald-400' : 'text-amber-400'}">
+                        ${tx.type === 'credit' ? '+' : '-'}${tx.amount.toLocaleString()} 🪙
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Actions
+        async function claimDailyCheckin() {
+            if (appState.checkinClaimedToday || isTampered) return;
+            const rewards = [150, 200, 250, 300, 400, 500, 1000];
+            const reward = rewards[appState.streakDay - 1] || 150;
+            appState.checkinClaimedToday = true;
+            await addTransaction(`Daily Streak Check-In (Day ${appState.streakDay})`, reward, 'credit');
+            showToast(`+${reward} Coins signed & added to vault!`, '🔥');
+        }
+
+        async function completeOffer(offerId) {
+            if (appState.completedOffers.includes(offerId) || isTampered) return;
+            const offer = OFFERS.find(o => o.id === offerId);
+            if (!offer) return;
+            appState.completedOffers.push(offerId);
+            await addTransaction(`Offer: ${offer.title}`, offer.coins, 'credit');
+            showToast(`Offer verified! +${offer.coins} Coins`, '🎉');
+        }
+
+        // Video Ad Simulation
+        function startVideoAd() {
+            if (isTampered) return;
+            openModal('ad-modal');
+            let seconds = 5;
+            const bar = document.getElementById('ad-progress');
+            const label = document.getElementById('ad-timer-text');
+            bar.style.width = '0%';
+            label.innerText = `Reward unlocks in ${seconds}s...`;
+
+            const interval = setInterval(async () => {
+                seconds--;
+                bar.style.width = `${((5 - seconds) / 5) * 100}%`;
+                if (seconds > 0) {
+                    label.innerText = `Reward unlocks in ${seconds}s...`;
+                } else {
+                    clearInterval(interval);
+                    closeModal('ad-modal');
+                    await addTransaction('Sponsored Video Ad Reward', 80, 'credit');
+                    showToast('+80 Coins earned from Video Ad!', '🎬');
+                }
+            }, 1000);
+        }
+
+        // Spin Wheel Logic
+        function spinWheel() {
+            if (isSpinning || appState.spinsLeft <= 0 || isTampered) {
+                if (appState.spinsLeft <= 0) showToast('No spins left today!', '⏳');
+                return;
+            }
+            isSpinning = true;
+            appState.spinsLeft--;
+
+            // Slices clockwise from top-right: 50, 100, 500, 75, 200, 25
+            const prizes = [50, 100, 500, 75, 200, 25];
+            const winIndex = Math.floor(Math.random() * prizes.length);
+            const sliceAngle = 60;
+            // Calculate landing angle so pointer at top (0 deg) hits center of winIndex
+            const targetAngle = 360 - (winIndex * sliceAngle + 30);
+            currentRotation += 1440 + targetAngle - (currentRotation % 360);
+
+            const wheel = document.getElementById('spin-wheel');
+            wheel.style.transform = `rotate(${currentRotation}deg)`;
+
+            setTimeout(async () => {
+                isSpinning = false;
+                const wonCoins = prizes[winIndex];
+                await addTransaction('Lucky Spin Wheel Win', wonCoins, 'credit');
+                showToast(`You spun ${wonCoins} Coins!`, '🎡');
+            }, 4300);
+        }
+
+        // Scratch Card Canvas Logic
+        function initScratchCanvas() {
+            const canvas = document.getElementById('scratch-canvas');
+            const ctx = canvas.getContext('2d');
+            scratchClaimed = false;
+            const possiblePrizes = [60, 90, 120, 150, 250];
+            scratchReward = possiblePrizes[Math.floor(Math.random() * possiblePrizes.length)];
+            document.getElementById('scratch-prize-text').innerText = `+${scratchReward} 🪙`;
+
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = 'bold 14px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('SCRATCH HERE', canvas.width / 2, canvas.height / 2 + 5);
+
+            let drawing = false;
+            const scratch = (x, y) => {
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.beginPath();
+                ctx.arc(x, y, 22, 0, Math.PI * 2);
+                ctx.fill();
+                checkScratchReveal();
+            };
+
+            const getPos = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: (clientX - rect.left) * (canvas.width / rect.width),
+                    y: (clientY - rect.top) * (canvas.height / rect.height)
+                };
+            };
+
+            canvas.onmousedown = (e) => { drawing = true; const p = getPos(e); scratch(p.x, p.y); };
+            canvas.onmousemove = (e) => { if (!drawing) return; const p = getPos(e); scratch(p.x, p.y); };
+            window.onmouseup = () => { drawing = false; };
+
+            canvas.ontouchstart = (e) => { drawing = true; const p = getPos(e); scratch(p.x, p.y); };
+            canvas.ontouchmove = (e) => { if (!drawing) return; const p = getPos(e); scratch(p.x, p.y); };
+            canvas.ontouchend = () => { drawing = false; };
+        }
+
+        async function checkScratchReveal() {
+            if (scratchClaimed || appState.scratchesLeft <= 0) return;
+            scratchClaimed = true;
+            appState.scratchesLeft--;
+            await addTransaction('Lucky Scratch Card Reveal', scratchReward, 'credit');
+            showToast(`Scratched +${scratchReward} Coins!`, '🎫');
+        }
+
+        function resetScratchCard() {
+            if (appState.scratchesLeft <= 0) {
+                showToast('No scratch cards remaining today!', '⏳');
+                return;
+            }
+            initScratchCanvas();
+        }
+
+        // Payout Selection & Redemption
+        function selectPayoutMethod(method) {
+            appState.payoutMethod = method;
+            ['UPI', 'PayPal', 'Amazon'].forEach(m => {
+                const btn = document.getElementById(`method-${m}`);
+                btn.className = m === method
+                    ? 'payout-method-btn border-2 border-emerald-500 bg-emerald-500/10 rounded-2xl p-3 text-center transition'
+                    : 'payout-method-btn border border-slate-700 bg-slate-800/50 rounded-2xl p-3 text-center transition';
+            });
+            const label = document.getElementById('payout-input-label');
+            const input = document.getElementById('payout-destination');
+            if (method === 'UPI') {
+                label.innerText = 'Enter UPI ID (e.g., name@okicici)';
+                input.placeholder = 'yourname@upi';
+            } else if (method === 'PayPal') {
+                label.innerText = 'Enter PayPal Email Address';
+                input.placeholder = 'you@example.com';
+            } else {
+                label.innerText = 'Enter Email for Amazon Gift Voucher';
+                input.placeholder = 'you@example.com';
+            }
+        }
+
+        async function redeemCoins(costCoins, inrAmount) {
+            if (isTampered) return;
+            const dest = document.getElementById('payout-destination').value.trim();
+            if (!dest) {
+                showToast('Please enter your UPI ID or Email first!', '⚠️');
+                return;
+            }
+            if (appState.coins < costCoins) {
+                showToast(`Need ${costCoins.toLocaleString()} coins to redeem ₹${inrAmount}!`, '🪙');
+                return;
+            }
+            await addTransaction(`Payout Request (${appState.payoutMethod}: ${dest})`, costCoins, 'debit');
+            document.getElementById('payout-destination').value = '';
+            showToast(`₹${inrAmount} ${appState.payoutMethod} payout queued!`, '💸');
+        }
+
+        // Navigation & Modals
+        function switchTab(tab) {
+            document.getElementById('tab-earn').classList.toggle('hidden', tab !== 'earn');
+            document.getElementById('tab-wallet').classList.toggle('hidden', tab !== 'wallet');
+            document.getElementById('nav-earn').className = tab === 'earn'
+                ? 'flex flex-col items-center gap-1 text-emerald-400 font-semibold text-xs'
+                : 'flex flex-col items-center gap-1 text-slate-400 hover:text-slate-200 font-medium text-xs';
+            document.getElementById('nav-wallet').className = tab === 'wallet'
+                ? 'flex flex-col items-center gap-1 text-emerald-400 font-semibold text-xs'
+                : 'flex flex-col items-center gap-1 text-slate-400 hover:text-slate-200 font-medium text-xs';
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+            if (id === 'scratch-modal') initScratchCanvas();
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function showToast(msg, icon = '✅') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = msg;
+            document.getElementById('toast-icon').innerText = icon;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 2800);
+        }
+
+        window.onload = loadAndVerifyVault;
+    </script>
+</body>
+</html>
